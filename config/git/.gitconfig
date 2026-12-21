@@ -3,9 +3,6 @@
     excludesfile = ~/.gitignore_global
 	pager = less -FRSX
 
-[include]
-    path = ~/.gitconfig.local
-
 
 [init]
     defaultBranch = main
@@ -36,3 +33,7 @@
 [user]
 	email = heinsteinh@gmail.com
 	name = Heinstein F
+
+# Machine-specific overrides; must stay last so they take precedence
+[include]
+    path = ~/.gitconfig.local
