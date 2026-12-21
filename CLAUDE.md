@@ -269,7 +269,7 @@ The `tests/test-installation.sh` runs 17 validation categories with intelligent 
 - **macOS**: `brew install --cask ghostty` (Homebrew)
 - **Arch**: `sudo pacman -S ghostty` (official repos)
 - **Fedora**: COPR repository (`scottames/ghostty`)
-- **Ubuntu/Debian**: Build from source (requires Zig 0.13+)
+- **Ubuntu/Debian**: Snap (`sudo snap install ghostty --classic`); falls back to building from source (Zig 0.13+) when snap is unavailable
 
 See `config/ghostty/README.md` for complete documentation.
 

@@ -42,7 +42,14 @@ sudo dnf copr enable scottames/ghostty
 sudo dnf install ghostty
 ```
 
-#### Ubuntu/Debian (Build from Source)
+#### Ubuntu/Debian (Snap, recommended)
+```bash
+sudo snap install ghostty --classic
+```
+
+The setup script uses the snap whenever `snap` is available (amd64 and arm64).
+
+#### Ubuntu/Debian (Build from Source, fallback without snap)
 ```bash
 # Install dependencies
 sudo apt install libgtk-4-dev libgtk4-layer-shell-dev libadwaita-1-dev gettext libxml2-utils

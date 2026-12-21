@@ -48,11 +48,9 @@ fi
 
 # Install Ghostty terminal (build from source)
 install_ghostty() {
-    log_info "Installing Ghostty terminal from source..."
-
-    # Skip in CI environment (too complex and time-consuming)
+    # Skip in CI environment (snap needs snapd; source build is too slow)
     if [[ "${CI:-}" == "true" ]]; then
-        log_info "CI environment detected, skipping Ghostty build from source"
+        log_info "CI environment detected, skipping Ghostty installation"
         return
     fi
 
@@ -60,6 +58,18 @@ install_ghostty() {
         log_info "Ghostty already installed"
         return
     fi
+
+    # Preferred: the ghostty snap (listed in Ghostty's install docs; amd64 and arm64, auto-updates)
+    if command_exists snap; then
+        log_info "Installing Ghostty terminal from snap..."
+        if sudo snap install ghostty --classic; then
+            log_success "Ghostty installed from snap"
+            return
+        fi
+        log_warning "Ghostty snap install failed, falling back to building from source..."
+    fi
+
+    log_info "Installing Ghostty terminal from source..."
 
     # Install dependencies
     log_info "Installing Ghostty build dependencies..."
