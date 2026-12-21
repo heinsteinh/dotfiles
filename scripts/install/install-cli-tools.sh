@@ -10,6 +10,10 @@ log_warning() {
 
 echo "Installing CLI tools for software development..."
 
+# Make rustup's cargo visible when this runs from a shell that hasn't loaded it yet
+# shellcheck source=/dev/null
+[[ -f "$HOME/.cargo/env" ]] && source "$HOME/.cargo/env"
+
 # Detect package manager and install platform-specific tools
 if command -v pacman &> /dev/null; then
     # Arch Linux
@@ -191,7 +195,7 @@ elif command -v apt &> /dev/null; then
         nethogs \
         duf \
         socat \
-        netcat \
+        netcat-openbsd \
         tcpdump \
         tshark
 
@@ -225,8 +229,9 @@ elif command -v apt &> /dev/null; then
         neofetch \
         thefuck \
         direnv \
-        entr \
-        watchexec
+        entr
+
+    # watchexec has no apt package on Ubuntu 24.04; it comes from cargo (watchexec-cli) below
 
     # Note: Some modern tools might need manual installation on older Ubuntu versions
     echo "Note: Some modern CLI tools may require manual installation on this system."
@@ -235,6 +240,10 @@ fi
 # Install Node.js global packages (if Node.js is available)
 if command -v npm &> /dev/null; then
     echo "Installing Node.js development tools..."
+    # System Node (e.g. NodeSource) has a root-owned global prefix; install globals per-user instead of using sudo
+    if [[ ! -w "$(npm prefix -g)/lib" ]]; then
+        npm config set prefix "$HOME/.local"
+    fi
     npm install -g \
         http-server \
         json-server \
@@ -263,7 +272,24 @@ else
 fi
 
 # Install Python packages (user-level to avoid system package conflicts)
-if command -v pip3 &> /dev/null; then
+PY_STDLIB="$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["stdlib"])' 2>/dev/null || true)"
+if [[ -n "$PY_STDLIB" && -f "$PY_STDLIB/EXTERNALLY-MANAGED" ]]; then
+    # PEP 668 (Ubuntu 23.04+, Debian 12+): pip --user is blocked, so install CLI apps with pipx.
+    # Libraries (requests, flask, django, ...) belong in per-project virtualenvs, not globally.
+    echo "Installing Python development tools with pipx (system Python is externally managed)..."
+    if ! command -v pipx &> /dev/null && command -v apt &> /dev/null; then
+        sudo apt install -y pipx
+    fi
+    if command -v pipx &> /dev/null; then
+        for app in httpie yt-dlp speedtest-cli howdoi pipenv poetry black flake8 mypy \
+                   pytest ipython alembic pre-commit bandit safety cookiecutter virtualenv tox; do
+            pipx install "$app" || log_warning "pipx install $app failed, skipping..."
+        done
+        pipx install --include-deps jupyter || log_warning "pipx install jupyter failed, skipping..."
+    else
+        log_warning "pipx not available, skipping Python packages"
+    fi
+elif command -v pip3 &> /dev/null; then
     echo "Installing Python development tools..."
     pip3 install --user \
         httpie \
@@ -301,15 +327,18 @@ fi
 # Install Go packages (if Go is available)
 if command -v go &> /dev/null; then
     echo "Installing Go development tools..."
-    go install github.com/charmbracelet/glow@latest
-    go install github.com/jesseduffield/lazydocker@latest
-    go install github.com/isacikgoz/gitbatch@latest
-    go install github.com/cli/cli/cmd/gh@latest
-    go install github.com/profclems/glab@latest
-    go install github.com/antonmedv/fx@latest
-    go install github.com/rs/curlie@latest
-    go install github.com/mikefarah/yq/v4@latest
-    go install github.com/charmbracelet/soft-serve/cmd/soft@latest
+    for pkg in \
+        github.com/charmbracelet/glow@latest \
+        github.com/jesseduffield/lazydocker@latest \
+        github.com/isacikgoz/gitbatch@latest \
+        github.com/cli/cli/v2/cmd/gh@latest \
+        gitlab.com/gitlab-org/cli/cmd/glab@latest \
+        github.com/antonmedv/fx@latest \
+        github.com/rs/curlie@latest \
+        github.com/mikefarah/yq/v4@latest \
+        github.com/charmbracelet/soft-serve/cmd/soft@latest; do
+        go install "$pkg" || log_warning "go install $pkg failed, skipping..."
+    done
 else
     echo "Go not found, skipping Go packages"
 fi
@@ -317,8 +346,9 @@ fi
 # Install Rust/Cargo packages (if Rust is available)
 if command -v cargo &> /dev/null; then
     echo "Installing Rust development tools..."
-    cargo install \
-        exa \
+    # One crate at a time so a single failed build doesn't stop the rest
+    for crate in \
+        eza \
         bat \
         ripgrep \
         fd-find \
@@ -333,7 +363,7 @@ if command -v cargo &> /dev/null; then
         gping \
         watchexec-cli \
         gitui \
-        delta \
+        git-delta \
         sd \
         choose \
         broot \
@@ -347,7 +377,11 @@ if command -v cargo &> /dev/null; then
         macchina \
         viddy \
         dog \
-        duf-utility
+        duf-utility; do
+        if ! cargo install --locked "$crate"; then
+            log_warning "cargo install $crate failed, skipping..."
+        fi
+    done
 else
     echo "Rust/Cargo not found, skipping Rust packages"
 fi
