@@ -87,9 +87,10 @@ if command -v starship &> /dev/null; then
     eval "$(starship init zsh)"
 fi
 
-# thefuck
+# thefuck (only if it actually runs: Ubuntu 24.04's package breaks on Python 3.12)
 if command -v thefuck &> /dev/null; then
-    eval $(thefuck --alias)
+    _thefuck_alias="$(thefuck --alias 2>/dev/null)" && eval "$_thefuck_alias"
+    unset _thefuck_alias
 fi
 
 # direnv

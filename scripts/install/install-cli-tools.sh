@@ -214,15 +214,11 @@ elif command -v apt &> /dev/null; then
         yamllint \
         miller
 
-    # Libraries needed to compile some cargo tools below (silicon, openssl-sys)
+    # Libraries needed to compile some cargo tools below (e.g. openssl-sys)
     sudo DEBIAN_FRONTEND=noninteractive apt install -y \
         pkg-config \
         cmake \
-        libssl-dev \
-        libfontconfig1-dev \
-        libfreetype6-dev \
-        libharfbuzz-dev \
-        libxcb-composite0-dev
+        libssl-dev
 
     # Install modern tools from GitHub releases or snap
     if command -v snap &> /dev/null; then
@@ -413,13 +409,14 @@ if command -v cargo &> /dev/null; then
         broot \
         tealdeer \
         zellij \
-        silicon \
         xh \
         just \
         onefetch \
         macchina \
         viddy; do
-        if ! cargo install --locked "$crate"; then
+        # Prefer the crate's own lockfile; if that pins dependencies that no longer build with
+        # current Rust, retry with freshly resolved versions
+        if ! cargo install --locked "$crate" && ! cargo install "$crate"; then
             log_warning "cargo install $crate failed, skipping..."
         fi
     done
@@ -471,8 +468,13 @@ if command -v curl &> /dev/null; then
 
     # Install diff-so-fancy for better git diffs
     if [ ! -f ~/.local/bin/diff-so-fancy ]; then
-        curl -fsSL https://raw.githubusercontent.com/so-fancy/diff-so-fancy/master/third_party/build_fatpack/diff-so-fancy -o ~/.local/bin/diff-so-fancy
-        chmod +x ~/.local/bin/diff-so-fancy
+        # Published as a release asset; the old third_party/build_fatpack path now returns 404
+        if curl -fsSL https://github.com/so-fancy/diff-so-fancy/releases/latest/download/diff-so-fancy -o ~/.local/bin/diff-so-fancy; then
+            chmod +x ~/.local/bin/diff-so-fancy
+        else
+            rm -f ~/.local/bin/diff-so-fancy
+            log_warning "diff-so-fancy download failed, skipping..."
+        fi
     fi
 fi
 
