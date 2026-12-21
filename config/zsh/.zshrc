@@ -29,6 +29,12 @@ plugins=(
     gpg-agent
 )
 
+# yarn plugin: don't run `yarn global bin` on every startup (~120ms) just to extend PATH
+zstyle ':omz:plugins:yarn' global-path no
+
+# Custom completions; must be on fpath before Oh My Zsh runs compinit
+fpath=(~/.zsh/completions $fpath)
+
 source $ZSH/oh-my-zsh.sh
 
 # ============================================================================
@@ -87,10 +93,20 @@ if command -v starship &> /dev/null; then
     eval "$(starship init zsh)"
 fi
 
-# thefuck (only if it actually runs: Ubuntu 24.04's package breaks on Python 3.12)
+# thefuck: lazy-loaded on first use, since `thefuck --alias` starts Python (~600ms).
+# Only defines `fuck` if thefuck actually runs (Ubuntu 24.04's package breaks on Python 3.12).
 if command -v thefuck &> /dev/null; then
-    _thefuck_alias="$(thefuck --alias 2>/dev/null)" && eval "$_thefuck_alias"
-    unset _thefuck_alias
+    fuck() {
+        unfunction fuck
+        local _thefuck_alias
+        if _thefuck_alias="$(thefuck --alias 2>/dev/null)" && [[ -n "$_thefuck_alias" ]]; then
+            eval "$_thefuck_alias"
+            fuck "$@"
+        else
+            echo "thefuck is installed but not working on this system" >&2
+            return 1
+        fi
+    }
 fi
 
 # direnv
@@ -129,13 +145,11 @@ if command -v fzf &> /dev/null; then
 fi
 
 
-fpath=(~/.zsh/completions $fpath)
-
 # ============================================================================
 # Completion
 # ============================================================================
-autoload -Uz compinit
-compinit
+# compinit is run once by Oh My Zsh (custom completions are added to fpath
+# before oh-my-zsh.sh is sourced); don't run it again here.
 
 # Case insensitive completion
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'

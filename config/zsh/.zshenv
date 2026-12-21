@@ -12,3 +12,8 @@ if [[ -z "$GITHUB_PAT" ]] && command -v gh >/dev/null 2>&1; then
   export GITHUB_PAT="$(gh auth token 2>/dev/null)"
 fi
 [[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
+
+# Debian/Ubuntu's /etc/zsh/zshrc runs its own compinit unless this is set. Oh My Zsh
+# already runs compinit from .zshrc; a second one with a different fpath rewrote
+# ~/.zcompdump on every startup (~300ms).
+skip_global_compinit=1
