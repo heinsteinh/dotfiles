@@ -172,10 +172,10 @@ elif command -v brew &> /dev/null; then
 elif command -v apt &> /dev/null; then
     # Debian/Ubuntu
     echo "Installing tools for Debian/Ubuntu..."
-    sudo apt update
+    sudo DEBIAN_FRONTEND=noninteractive apt update
 
     # Core development tools
-    sudo apt install -y \
+    sudo DEBIAN_FRONTEND=noninteractive apt install -y \
         ranger \
         httpie \
         nmap \
@@ -189,7 +189,7 @@ elif command -v apt &> /dev/null; then
         rsync
 
     # Network and system tools
-    sudo apt install -y \
+    sudo DEBIAN_FRONTEND=noninteractive apt install -y \
         nload \
         iotop \
         nethogs \
@@ -200,7 +200,7 @@ elif command -v apt &> /dev/null; then
         tshark
 
     # Development and debugging tools
-    sudo apt install -y \
+    sudo DEBIAN_FRONTEND=noninteractive apt install -y \
         strace \
         ltrace \
         lsof \
@@ -208,7 +208,7 @@ elif command -v apt &> /dev/null; then
         valgrind
 
     # Text processing tools
-    sudo apt install -y \
+    sudo DEBIAN_FRONTEND=noninteractive apt install -y \
         pandoc \
         shellcheck \
         yamllint \
@@ -216,16 +216,16 @@ elif command -v apt &> /dev/null; then
 
     # Install modern tools from GitHub releases or snap
     if command -v snap &> /dev/null; then
-        sudo snap install \
-            starship \
-            yq \
-            jq \
-            glow \
-            gh
+        # One at a time: some snaps (gh, starship) have no build for every architecture, e.g. arm64
+        for snap_pkg in starship yq jq glow gh; do
+            if ! command -v "$snap_pkg" &> /dev/null; then
+                sudo snap install "$snap_pkg" || log_warning "snap install $snap_pkg failed, skipping..."
+            fi
+        done
     fi
 
     # Install additional tools via apt if available
-    sudo apt install -y \
+    sudo DEBIAN_FRONTEND=noninteractive apt install -y \
         neofetch \
         thefuck \
         direnv \
@@ -278,7 +278,7 @@ if [[ -n "$PY_STDLIB" && -f "$PY_STDLIB/EXTERNALLY-MANAGED" ]]; then
     # Libraries (requests, flask, django, ...) belong in per-project virtualenvs, not globally.
     echo "Installing Python development tools with pipx (system Python is externally managed)..."
     if ! command -v pipx &> /dev/null && command -v apt &> /dev/null; then
-        sudo apt install -y pipx
+        sudo DEBIAN_FRONTEND=noninteractive apt install -y pipx
     fi
     if command -v pipx &> /dev/null; then
         for app in httpie yt-dlp speedtest-cli howdoi pipenv poetry black flake8 mypy \
