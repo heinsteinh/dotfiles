@@ -7,7 +7,7 @@
 # ============================================================================
 
 # Override theme
-# theme = nord
+# theme = nord.conf
 
 # Override font size for high-DPI displays
 # font-size = 14

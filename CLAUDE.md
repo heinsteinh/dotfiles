@@ -245,7 +245,7 @@ The `tests/test-installation.sh` runs 17 validation categories with intelligent 
 
 - **Configuration**: `~/.config/ghostty/config`
 - **Themes**: 4 included (Gruvbox, Nord, Dracula, One Dark)
-- **Default theme**: Gruvbox (change via `theme = nord` in config)
+- **Default theme**: Gruvbox (change via `theme = nord.conf` in config)
 - **Leader key**: `Cmd` (macOS) / `Super` (Linux)
 - **Installation**: Use `--ghostty` or `--full` flag during setup
 

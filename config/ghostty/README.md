@@ -84,7 +84,7 @@ Switch themes by editing `~/.config/ghostty/config` or `~/.config/ghostty/local.
 
 ```bash
 # In config or local.conf
-theme = nord
+theme = nord.conf
 ```
 
 Available themes:
@@ -171,7 +171,7 @@ vim ~/.config/ghostty/local.conf
 Example local customizations:
 ```bash
 # Override theme
-theme = dracula
+theme = dracula.conf
 
 # Increase font size for 4K display
 font-size = 16
