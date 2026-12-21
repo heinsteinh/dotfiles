@@ -214,14 +214,29 @@ elif command -v apt &> /dev/null; then
         yamllint \
         miller
 
+    # Libraries needed to compile some cargo tools below (silicon, openssl-sys)
+    sudo DEBIAN_FRONTEND=noninteractive apt install -y \
+        pkg-config \
+        cmake \
+        libssl-dev \
+        libfontconfig1-dev \
+        libfreetype6-dev \
+        libharfbuzz-dev \
+        libxcb-composite0-dev
+
     # Install modern tools from GitHub releases or snap
     if command -v snap &> /dev/null; then
-        # One at a time: some snaps (gh, starship) have no build for every architecture, e.g. arm64
-        for snap_pkg in starship yq jq glow gh; do
+        # One at a time: some snaps (e.g. starship) have no build for every architecture, e.g. arm64.
+        # gh is not listed: it has no arm64 snap and the Go step below builds it on every platform.
+        for snap_pkg in starship yq jq glow; do
             if ! command -v "$snap_pkg" &> /dev/null; then
                 sudo snap install "$snap_pkg" || log_warning "snap install $snap_pkg failed, skipping..."
             fi
         done
+        # Helix editor: the helix-term crate on crates.io is only a placeholder
+        if ! command -v hx &> /dev/null; then
+            sudo snap install helix --classic || log_warning "snap install helix failed, skipping..."
+        fi
     fi
 
     # Install additional tools via apt if available
@@ -329,8 +344,8 @@ if command -v go &> /dev/null; then
     echo "Installing Go development tools..."
     for pkg in \
         github.com/charmbracelet/glow@latest \
-        github.com/jesseduffield/lazydocker@latest \
-        github.com/isacikgoz/gitbatch@latest \
+        github.com/isacikgoz/gitbatch/cmd/gitbatch@latest \
+        github.com/mr-karan/doggo/cmd/doggo@latest \
         github.com/cli/cli/v2/cmd/gh@latest \
         gitlab.com/gitlab-org/cli/cmd/glab@latest \
         github.com/antonmedv/fx@latest \
@@ -342,6 +357,35 @@ if command -v go &> /dev/null; then
 else
     echo "Go not found, skipping Go packages"
 fi
+
+# lazydocker: `go install ...@latest` ignores its go.mod replace directives and fails to
+# compile, so install the prebuilt release binary for this OS/CPU into ~/.local/bin
+if ! command -v lazydocker &> /dev/null; then
+    case "$(uname -s)" in Linux) ld_os=Linux ;; Darwin) ld_os=Darwin ;; *) ld_os="" ;; esac
+    case "$(uname -m)" in
+        x86_64|amd64) ld_arch=x86_64 ;;
+        aarch64|arm64) ld_arch=arm64 ;;
+        armv7*) ld_arch=armv7 ;;
+        *) ld_arch="" ;;
+    esac
+    ld_ver="$(curl -fsSL https://api.github.com/repos/jesseduffield/lazydocker/releases/latest 2>/dev/null \
+        | sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -1)" || ld_ver=""
+    if [[ -n "$ld_os" && -n "$ld_arch" && -n "$ld_ver" ]]; then
+        echo "Installing lazydocker $ld_ver..."
+        ld_tmp="$(mktemp -d)"
+        if curl -fsSL "https://github.com/jesseduffield/lazydocker/releases/download/v${ld_ver}/lazydocker_${ld_ver}_${ld_os}_${ld_arch}.tar.gz" \
+                | tar xz -C "$ld_tmp" lazydocker; then
+            mkdir -p "$HOME/.local/bin"
+            install -m 755 "$ld_tmp/lazydocker" "$HOME/.local/bin/lazydocker"
+        else
+            log_warning "lazydocker download failed, skipping..."
+        fi
+        rm -rf "$ld_tmp"
+    else
+        log_warning "lazydocker: no release found for $(uname -s)/$(uname -m), skipping..."
+    fi
+fi
+
 
 # Install Rust/Cargo packages (if Rust is available)
 if command -v cargo &> /dev/null; then
@@ -356,7 +400,7 @@ if command -v cargo &> /dev/null; then
         zoxide \
         bottom \
         procs \
-        dust \
+        du-dust \
         tokei \
         hyperfine \
         bandwhich \
@@ -369,15 +413,12 @@ if command -v cargo &> /dev/null; then
         broot \
         tealdeer \
         zellij \
-        helix-term \
         silicon \
         xh \
         just \
         onefetch \
         macchina \
-        viddy \
-        dog \
-        duf-utility; do
+        viddy; do
         if ! cargo install --locked "$crate"; then
             log_warning "cargo install $crate failed, skipping..."
         fi
